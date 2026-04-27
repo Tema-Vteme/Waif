@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Вейф: Приключения Лисёнка</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; touch-action: none; }
+    body {
+      background: linear-gradient(180deg, #87CEEB 0%, #E0F4FF 100%);
+      overflow: hidden;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    canvas { display: block; width: 100vw; height: 100vh; }
+    
+    #ui {
+      position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+      pointer-events: none; display: flex; flex-direction: column;
+      justify-content: space-between;
+    }
+    
+    #score {
+      color: #2C5F8D; font-size: 22px; font-weight: bold;
+      padding: 12px 20px; background: rgba(255,255,255,0.9);
+      border-radius: 0 0 15px 15px; box-shadow: 0 3px 10px rgba(0,0,0,0.15);
+      margin: 10px; display: flex; align-items: center; gap: 8px;
+    }
+    #score::before { content: "⭐"; font-size: 20px; }
+    
+    #gameOver {
+      display: none; position: absolute; top: 50%; left: 50%;
+      transform: translate(-50%, -50%);
+      background: linear-gradient(135deg, #fff, #f0f8ff);
+      padding: 25px 30px; border-radius: 20px; text-align: center;
+      color: #2C5F8D; box-shadow: 0 15px 40px rgba(0,0,0,0.25);
+      pointer-events: auto; border: 3px solid #4A90E2;
+      max-width: 90%; width: 320px;
+    }
+    #gameOver h2 { margin-bottom: 12px; color: #1E4D7B; font-size: 24px; }
+    #gameOver p { margin: 8px 0; font-size: 16px; }
+    #finalScore { font-weight: bold; color: #4A90E2; font-size: 20px; }
+    
+    button {
+      background: linear-gradient(135deg, #4A90E2, #2C5F8D);
+      color: white; border: none; padding: 12px 28px;
+      font-size: 16px; border-radius: 25px; cursor: pointer;
+      transition: all 0.2s; font-weight: 600; margin-top: 15px;
+      box-shadow: 0 4px 12px rgba(74,144,226,0.4);
+    }
+    button:hover { transform: translateY(-2px); box-shadow: 0 6px 16px rgba(74,144,226,0.6); }
+    button:active { transform: scale(0.98); }
+
+    #controls {
+      position: absolute; bottom: 25px; width: 100%;
+      display: flex; justify-content: space-between;
+      padding: 0 30px; pointer-events: auto;
+    }
+    .ctrl-btn {
+      width: 65px; height: 65px;
+      background: linear-gradient(135deg, rgba(74,144,226,0.85), rgba(44,95,141,0.85));
+      border: 3px solid #fff; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 26px; color: #fff; user-select: none;
+      box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+      backdrop-filter: blur(2px);
+    }
+    .ctrl-btn:active { background: linear-gradient(135deg, #2C5F8D, #1E4D7B); transform: scale(0.95); }
+    #jumpBtn { width: 80px; height: 80px; font-size: 32px; }
+
+    @media (min-width: 768px) { #controls { display: none; } }
+    
+    #startScreen {
+      position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+      background: linear-gradient(180deg, #87CEEB, #E0F4FF);
+      display: flex; flex-direction: column; align-items: center;
+      justify-content: center; pointer-events: auto; z-index: 10;
+    }
+    #startScreen h1 {
+      font-size: 32px; color: #1E4D7B; margin-bottom: 20px;
+      text-shadow: 2px 2px 4px rgba(255,255,255,0.8);
+    }
+    #startScreen p {
+      font-size: 16px; color: #2C5F8D; margin: 8px 0; text-align: center;
+      max-width: 300px; line-height: 1.4;
+    }
+    .fox-preview {
+      width: 80px; height: 80px; margin: 20px 0;
+      background: radial-gradient(circle at 30% 30%, #fff, #E6F2FF);
+      border-radius: 50%; position: relative;
+      box-shadow: 0 8px 25px rgba(74,144,226,0.4);
+    }
+    .fox-preview::before, .fox-preview::after {
+      content: ''; position: absolute; width: 20px; height: 30px;
+      background: #4A90E2; border-radius: 50% 50% 0 0;
+      top: -12px;
+    }
+    .fox-preview::before { left: 15px; transform: rotate(-20deg); }
+    .fox-preview::after { right: 15px; transform: rotate(20deg); }
+  </style>
+</head>
+<body>
+  <canvas id="game"></canvas>
+  
+  <div id="ui">
+    <div id="score">0</div>
+    <div id="gameOver">
+      <h2>🎮 Игра окончена!</h2>
+      <p>Твой счёт:</p>
+      <p id="finalScore">0</p>
+      <button id="restartBtn">🔄 Начать заново</button>
+    </div>
+    <div id="controls">
+      <div class="ctrl-btn" id="leftBtn">←</div>
+      <div class="ctrl-btn" id="jumpBtn">↑</div>
+      <div class="ctrl-btn" id="rightBtn">→</div>
+    </div>
+  </div>
+
+  <div id="startScreen">
+    <div class="fox-preview"></div>
+    <h1>🦊 Вейф</h1>
+    <p>Помоги лисёнку собрать все звёздочки!</p>
+    <p>Управление: ← → для бега, ↑ или кнопка для прыжка</p>
+    <button id="startBtn">▶️ Начать игру</button>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('game');
+    const ctx = canvas.getContext('2d');
+    const scoreEl = document.getElementById('score');
+    const finalScoreEl = document.getElementById('finalScore');
+    const gameOverEl = document.getElementById('gameOver');
+    const restartBtn = document.getElementById('restartBtn');
+    const startScreen = document.getElementById('startScreen');
+    const startBtn = document.getElementById('startBtn');
+
+    // Настройки
+    let width, height, groundY;
+    const gravity = 0.55;
+    const jumpPower = -13;
+    const moveSpeed = 4.5;
+    let gameSpeed = 2.8;
+    let score = 0, highScore = localStorage.getItem('veif_highscore') || 0;
+    let isGameOver = false, isStarted = false, animationId;
+    let frameCount = 0;
+
+    // Игрок (Вейф)
+    const player = {
+      x: 100, y: 0, w: 42, h: 38,
+      vx: 0, vy: 0, grounded: false,
+      frame: 0, frameTimer: 0,
+      colors: { body: '#FFFFFF', ears: '#4A90E2', tail: '#E6F2FF', nose: '#FF6B9D' }
+    };
+
+    // Объекты
+    let platforms = [], obstacles = [], stars = [], particles = [], clouds = [];
+
+    // Управление
+    const keys = { left: false, right: false, jump: false };
+
+    function resize() {
+      width = window.innerWidth;
+      height = window.innerHeight;
+      canvas.width = width;
+      canvas.height = height;
+      groundY = height - 80;
+      if (player.y > groundY - player.h) player.y = groundY - player.h;
+      initClouds();
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    function initClouds() {
+      clouds = [];
+      for (let i = 0; i < 5; i++) {
+        clouds.push({
+          x: Math.random() * width,
+          y: 50 + Math.random() * 100,
+          size: 30 + Math.random() * 25,
+          speed: 0.3 + Math.random() * 0.4
+        });
+      }
+    }
+
+    // Ввод
+    window.addEventListener('keydown', e => {
+      if (!isStarted) return;
+      if (['ArrowLeft', 'KeyA'].includes(e.code)) keys.left = true;
+      if (['ArrowRight', 'KeyD'].includes(e.code)) keys.right = true;
+      if (['Space', 'ArrowUp', 'KeyW'].includes(e.code)) { keys.jump = true; e.preventDefault(); }
+    });
+    window.addEventListener('keyup', e => {
+      if (['ArrowLeft', 'KeyA'].includes(e.code)) keys.left = false;
+      if (['ArrowRight', 'KeyD'].includes(e.code)) keys.right = false;
+      if (['Space', 'ArrowUp', 'KeyW'].includes(e.code)) keys.jump = false;
+    });
+
+    const bindTouch = (id, key) => {
+      const el = document.getElementById(id);
+      const start = e => { e.preventDefault(); keys[key] = true; };
+      const end = e => { e.preventDefault(); keys[key] = false; };
+      el.addEventListener('touchstart', start);
+      el.addEventListener('touchend', end);
+      el.addEventListener('mousedown', start);
+      el.addEventListener('mouseup', end);
+    };
+    bindTouch('leftBtn', 'left');
+    bindTouch('rightBtn', 'right');
+    bindTouch('jumpBtn', 'jump');
+
+    startBtn.addEventListener('click', () => {
+      startScreen.style.display = 'none';
+      isStarted = true;
+      resetGame();
+      loop();
+    });
+
+    restartBtn.addEventListener('click', resetGame);
+
+    function resetGame() {
+      isGameOver = false; score = 0; frameCount = 0; gameSpeed = 2.8;
+      player.x = 100; player.y = groundY - player.h;
+      player.vx = player.vy = 0; player.grounded = true;
+      platforms = []; obstacles = []; stars = []; particles = [];
+      scoreEl.textContent = '0';
+      gameOverEl.style.display = 'none';
+      spawnInitial();
+      loop();
+    }
+
+    function spawnInitial() {
+      for (let i = 0; i < 3; i++) platforms.push({ x: width + i * 150, y: groundY - 20 - Math.random()*60, w: 70 + Math.random()*40, h: 20 });
+      for (let i = 0; i < 2; i++) {
+        const type = Math.random() > 0.5 ? 'rock' : 'puddle';
+        obstacles.push({ x: width + 200 + i * 180, y: type === 'rock' ? groundY - 30 : groundY - 15, w: 35, h: type === 'rock' ? 30 : 15, type });
+      }
+      for (let i = 0; i < 4; i++) stars.push({ x: width + 100 + i * 120, y: groundY - 80 - Math.random()*100, w: 24, h: 24, angle: 0, collected: false });
+    }
+
+    function spawnObjects() {
+      if (frameCount % 90 === 0 && Math.random() > 0.3) {
+        platforms.push({ x: width + 50, y: groundY - 20 - Math.random() * 80, w: 60 + Math.random() * 50, h: 20 });
+      }
+      if (frameCount % 120 === 0 && Math.random() > 0.4) {
+        const type = Math.random() > 0.5 ? 'rock' : 'puddle';
+        obstacles.push({ 
+          x: width + 50, 
+          y: type === 'rock' ? groundY - 28 : groundY - 14, 
+          w: 32, h: type === 'rock' ? 28 : 14, type 
+        });
+      }
+      if (frameCount % 70 === 0) {
+        stars.push({ x: width + 50, y: groundY - 70 - Math.random() * 120, w: 24, h: 24, angle: 0, collected: false });
+      }
+    }
+
+    function update() {
+      if (isGameOver || !isStarted) return;
+      frameCount++;
+      
+      // Счёт и сложность
+      score += 0.08;
+      scoreEl.textContent = Math.floor(score);
+      if (frameCount % 600 === 0) gameSpeed += 0.3;
+
+      // Движение игрока
+      if (keys.left) player.vx = -moveSpeed;
+      else if (keys.right) player.vx = moveSpeed;
+      else player.vx *= 0.85;
+
+      if (keys.jump && player.grounded) {
+        player.vy = jumpPower;
+        player.grounded = false;
+        createParticles(player.x + player.w/2, player.y + player.h, '#4A90E2', 5);
+      }
+
+      player.vy += gravity;
+      player.x += player.vx;
+      player.y += player.vy;
+
+      // Границы
+      if (player.x < 20) player.x = 20;
+      if (player.x > width - player.w - 20) player.x = width - player.w - 20;
+      if (player.y > groundY - player.h) { player.y = groundY - player.h; player.vy = 0; player.grounded = true; }
+      if (player.y > height) endGame();
+
+      // Анимация бега
+      if (Math.abs(player.vx) > 0.5) {
+        player.frameTimer++;
+        if (player.frameTimer > 8) { player.frame = (player.frame + 1) % 4; player.frameTimer = 0; }
+      } else player.frame = 0;
+
+      // Платформы
+      platforms.forEach(p => {
+        p.x -= gameSpeed;
+        if (player.vy > 0 && player.x < p.x + p.w && player.x + player.w > p.x &&
+            player.y + player.h > p.y && player.y + player.h < p.y + p.h + 15) {
+          player.y = p.y - player.h; player.vy = 0; player.grounded = true;
+        }
+      });
+
+      // Препятствия
+      obstacles.forEach(o => {
+        o.x -= gameSpeed;
+        if (player.x < o.x + o.w - 8 && player.x + player.w > o.x + 8 &&
+            player.y < o.y + o.h - 5 && player.y + player.h > o.y + 5) {
+          createParticles(player.x + player.w/2, player.y + player.h/2, '#8B7355', 12);
+          endGame();
+        }
+      });
+
+      // Звёзды
+      stars.forEach((s, i) => {
+        if (s.collected) return;
+        s.x -= gameSpeed; s.angle += 0.06;
+        if (player.x < s.x + s.w && player.x + player.w > s.x &&
+            player.y < s.y + s.h && player.y + player.h > s.y) {
+          score += 15; createParticles(s.x + s.w/2, s.y + s.h/2, '#4A90E2', 10);
+          s.collected = true; stars.splice(i, 1);
+        }
+      });
+
+      // Частицы
+      particles.forEach((p, i) => {
+        p.x += p.vx; p.y += p.vy; p.life -= 0.03; p.size *= 0.96;
+        if (p.life <= 0) particles.splice(i, 1);
+      });
+
+      // Облака
+      clouds.forEach(c => {
+        c.x -= c.speed;
+        if (c.x + c.size < 0) { c.x = width + c.size; c.y = 50 + Math.random() * 100; }
+      });
+
+      // Удаление за экраном
+      platforms = platforms.filter(p => p.x + p.w > -50);
+      obstacles = obstacles.filter(o => o.x + o.w > -50);
+      stars = stars.filter(s => !s.collected && s.x + s.w > -50);
+
+      spawnObjects();
+    }
+
+    function createParticles(x, y, color, count) {
+      for (let i = 0; i < count; i++) {
+        particles.push({
+          x, y, vx: (Math.random() - 0.5) * 5, vy: (Math.random() - 0.5) * 5 - 2,
+          life: 1, color, size: 3 + Math.random() * 4
+        });
+      }
+    }
+
+    function draw() {
+      // Небо
+      const skyGrad = ctx.createLinearGradient(0, 0, 0, height);
+      skyGrad.addColorStop(0, '#87CEEB'); skyGrad.addColorStop(1, '#E0F4FF');
+      ctx.fillStyle = skyGrad; ctx.fillRect(0, 0, width, height);
+
+      // Облака
+      ctx.fillStyle = 'rgba(255,255,255,0.85)';
+      clouds.forEach(c => {
+        ctx.beginPath();
+        ctx.arc(c.x, c.y, c.size, 0, Math.PI * 2);
+        ctx.arc(c.x + c.size*0.6, c.y - c.size*0.2, c.size*0.7, 0, Math.PI * 2);
+        ctx.arc(c.x + c.size*1.2, c.y, c.size*0.8, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // Земля
+      ctx.fillStyle = '#7CB342';
+      ctx.fillRect(0, groundY, width, height - groundY);
+      ctx.fillStyle = '#689F38';
+      ctx.fillRect(0, groundY, width, 8);
+
+      // Трава
+      ctx.strokeStyle = '#558B2F'; ctx.lineWidth = 2;
+      for (let i = 0; i < width; i += 25) {
+        ctx.beginPath();
+        ctx.moveTo(i, groundY);
+        ctx.lineTo(i + 3, groundY - 8 - Math.random()*5);
+        ctx.stroke();
+      }
+
+      // Платформы
+      platforms.forEach(p => {
+        ctx.fillStyle = '#8D6E63';
+        ctx.fillRect(p.x, p.y, p.w, p.h);
+        ctx.fillStyle = '#A1887F';
+        ctx.fillRect(p.x, p.y, p.w, 4);
+        // Трава на платформе
+        ctx.fillStyle = '#7CB342';
+        ctx.fillRect(p.x, p.y - 4, p.w, 4);
+      });
+
+      // Препятствия
+      obstacles.forEach(o => {
+        if (o.type === 'rock') {
+          ctx.fillStyle = '#78909C';
+          ctx.beginPath();
+          ctx.moveTo(o.x, o.y + o.h);
+          ctx.lineTo(o.x + o.w/2, o.y);
+          ctx.lineTo(o.x + o.w, o.y + o.h);
+          ctx.fill();
+          ctx.fillStyle = '#90A4AE';
+          ctx.beginPath();
+          ctx.arc(o.x + o.w/2, o.y + o.h/3, 5, 0, Math.PI*2);
+          ctx.fill();
+        } else {
+          ctx.fillStyle = 'rgba(74, 144, 226, 0.6)';
+          ctx.beginPath();
+          ctx.ellipse(o.x + o.w/2, o.y + o.h/2, o.w/2, o.h/2, 0, 0, Math.PI*2);
+          ctx.fill();
+          ctx.fillStyle = 'rgba(255,255,255,0.4)';
+          ctx.beginPath();
+          ctx.ellipse(o.x + o.w/2 - 5, o.y + o.h/2 - 3, o.w/5, o.h/4, -0.3, 0, Math.PI*2);
+          ctx.fill();
+        }
+      });
+
+      // Звёзды
+      stars.forEach(s => {
+        ctx.save();
+        ctx.translate(s.x + s.w/2, s.y + s.h/2);
+        ctx.rotate(s.angle);
+        ctx.fillStyle = '#4A90E2';
+        ctx.beginPath();
+        for (let i = 0; i < 5; i++) {
+          const angle = (18 + i * 72) * Math.PI / 180;
+          const innerAngle = (54 + i * 72) * Math.PI / 180;
+          ctx.lineTo(Math.cos(angle) * 12, -Math.sin(angle) * 12);
+          ctx.lineTo(Math.cos(innerAngle) * 5, -Math.sin(innerAngle) * 5);
+        }
+        ctx.closePath();
+        ctx.fill();
+        // Свечение
+        ctx.shadowColor = '#4A90E2'; ctx.shadowBlur = 15;
+        ctx.fill();
+        ctx.shadowBlur = 0;
+        ctx.restore();
+      });
+
+      // Частицы
+      particles.forEach(p => {
+        ctx.globalAlpha = p.life;
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      ctx.globalAlpha = 1;
+
+      // Вейф (Лисёнок)
+      drawWaif(player.x, player.y, player.w, player.h);
+    }
+
+    function drawWaif(x, y, w, h) {
+      const cx = x + w/2, cy = y + h/2;
+      const legOffset = player.frame % 2 === 0 ? 2 : -2;
+      
+      // Хвост
+      ctx.fillStyle = player.colors.tail;
+      ctx.beginPath();
+      ctx.ellipse(x - 8, cy + 8, 15, 10, -0.4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = player.colors.ears;
+      ctx.beginPath();
+      ctx.ellipse(x - 15, cy + 12, 7, 5, -0.4, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Задние лапы
+      ctx.fillStyle = '#E6F2FF';
+      ctx.fillRect(x + 6 + legOffset, y + h - 10, 9, 8);
+      ctx.fillRect(x + w - 15 - legOffset, y + h - 10, 9, 8);
+
+      // Тело
+      ctx.fillStyle = player.colors.body;
+      ctx.beginPath();
+      ctx.roundRect(x + 4, y + 12, w - 8, h - 18, 10);
+      ctx.fill();
+
+      // Голова
+      ctx.beginPath();
+      ctx.arc(cx, cy - 8, 16, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Уши
+      ctx.fillStyle = player.colors.body;
+      ctx.beginPath();
+      ctx.moveTo(cx - 10, cy - 18); ctx.lineTo(cx - 5, cy - 34); ctx.lineTo(cx, cy - 18);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(cx + 10, cy - 18); ctx.lineTo(cx + 5, cy - 34); ctx.lineTo(cx, cy - 18);
+      ctx.fill();
+      
+      ctx.fillStyle = player.colors.ears;
+      ctx.beginPath();
+      ctx.moveTo(cx - 8, cy - 19); ctx.lineTo(cx - 5, cy - 29); ctx.lineTo(cx - 2, cy - 19);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(cx + 8, cy - 19); ctx.lineTo(cx + 5, cy - 29); ctx.lineTo(cx + 2, cy - 19);
+      ctx.fill();
+
+      // Мордочка
+      ctx.fillStyle = '#FFF5F5';
+      ctx.beginPath();
+      ctx.ellipse(cx, cy - 5, 10, 8, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Глаза
+      ctx.fillStyle = '#2C5F8D';
+      ctx.beginPath(); ctx.arc(cx - 5, cy - 9, 3, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(cx + 5, cy - 9, 3, 0, Math.PI * 2); ctx.fill();
+      // Блеск в глазах
+      ctx.fillStyle = '#fff';
+      ctx.beginPath(); ctx.arc(cx - 4, cy - 10, 1, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(cx + 6, cy - 10, 1, 0, Math.PI * 2); ctx.fill();
+
+      // Нос
+      ctx.fillStyle = player.colors.nose;
+      ctx.beginPath(); ctx.arc(cx, cy - 3, 3, 0, Math.PI * 2); ctx.fill();
+
+      // Улыбка
+      ctx.strokeStyle = '#2C5F8D'; ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(cx, cy - 1, 5, 0.1 * Math.PI, 0.9 * Math.PI);
+      ctx.stroke();
+
+      // Передние лапы
+      ctx.fillStyle = '#E6F2FF';
+      ctx.fillRect(x + 8, y + h - 6, 7, 7);
+      ctx.fillRect(x + w - 15, y + h - 6, 7, 7);
+    }
+
+    // Polyfill для roundRect
+    if (!CanvasRenderingContext2D.prototype.roundRect) {
+      CanvasRenderingContext2D.prototype.roundRect = function(x, y, w, h, r) {
+        if (w < 2*r) r = w/2; if (h < 2*r) r = h/2;
+        this.moveTo(x+r, y); this.arcTo(x+w, y, x+w, y+h, r);
+        this.arcTo(x+w, y+h, x, y+h, r); this.arcTo(x, y+h, x, y, r);
+        this.arcTo(x, y, x+w, y, r); this.closePath();
+      }
+    }
+
+    function endGame() {
+      isGameOver = true;
+      if (score > highScore) {
+        highScore = Math.floor(score);
+        localStorage.setItem('veif_highscore', highScore);
+      }
+      finalScoreEl.textContent = `${Math.floor(score)} ${score > highScore ? '🏆 Новый рекорд!' : ''}`;
+      gameOverEl.style.display = 'block';
+      cancelAnimationFrame(animationId);
+    }
+
+    function loop() {
+      update();
+      draw();
+      if (!isGameOver && isStarted) animationId = requestAnimationFrame(loop);
+    }
+
+    // Инициализация
+    initClouds();
+    player.y = groundY - player.h;
+  </script>
+</body>
+</html>
